@@ -114,8 +114,7 @@ for msg in st.session_state.messages:
             status = meta.get("status", "")
 
             if status == "no_faq_match":
-                st.error("No FAQ closely matched your query.")
-                render_suggestions(meta.get("suggestions", []))
+                st.info(meta.get("message", "Your question seems to be outside the scope of this assistant."))
                 continue
 
             if status == "low_confidence":
@@ -176,9 +175,8 @@ if query:
         status = data.get("status", "")
 
         if status == "no_faq_match":
-            msg_content = data.get("message", "No match found.")
-            st.error(msg_content)
-            render_suggestions(data.get("suggestions", []))
+            msg_content = data.get("message", "Your question seems to be outside the scope of this assistant.")
+            st.info(msg_content)
 
         elif status == "low_confidence":
             msg_content = data.get("message", "Low confidence.")

@@ -165,8 +165,9 @@ def ask(request: AskRequest):
             "query":            request.query,
             "status":           "no_faq_match",
             "message": (
-                "We could not find a FAQ closely related to your query. "
-                "Please try rephrasing your question or contact EUIPO directly."
+                "Sorry, this assistant can only answer questions about EUIPO services "
+                "and intellectual property (trade marks, designs and related procedures). "
+                "Your question seems to be outside this scope; please rephrase it and try again."
             ),
             "suggestions":      suggestions,
             "generated_answer": None,
@@ -340,8 +341,10 @@ def main() -> None:
                         help="Modelo ST para verificacion. Por defecto, el mismo que el retriever.")
     parser.add_argument("--verifier-threshold", type=float, default=0.80,
                         help="Umbral de coseno. Sin el, siempre se sirve la respuesta generada.")
-    parser.add_argument("--retriever-threshold", type=float, default=None,
-                        help="Umbral minimo del retriever. Por debajo devuelve no_faq_match.")
+    parser.add_argument("--retriever-threshold", type=float, default=0.55,
+                        help="Umbral minimo del retriever (puerta de entrada anti off-topic). "
+                             "Por debajo, la consulta se considera fuera de ambito y devuelve "
+                             "no_faq_match sin generar. Calibrado en 0.55 (ver memoria).")
     parser.add_argument("--top-k",            type=int, default=3,
                         help="Numero de FAQs a recuperar para la verificacion.")
     parser.add_argument("--qa-local-base",    default="EUIPO_QA")

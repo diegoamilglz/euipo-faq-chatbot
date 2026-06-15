@@ -16,7 +16,9 @@ consulta do usuario
       │
       ▼
 1. Recuperador (ST)  ──►  top-k preguntas FAQ máis próximas
-      │                    (limiar de entrada τ_r opcional: filtra consultas off-topic)
+      │
+      ├─ score máx < τ_r  ──►  fóra de ámbito: mensaxe xenérica, non se xera (no_faq_match)
+      │
       ▼
 2. Xerador (LLaMA 3.2 3B + LoRA)  ──►  resposta á consulta
       │
@@ -54,9 +56,14 @@ pip install -r requirements.txt
 
 ```bash
 python interface/service.py --generative-model Guizne/lora_generative_v2 \
-    --verifier-threshold 0.80
-# opcional: porta de entrada anti off-topic  --retriever-threshold 0.70
+    --verifier-threshold 0.80 --retriever-threshold 0.55
 ```
+
+Os dous limiares teñen valores por defecto (`--verifier-threshold 0.80`,
+`--retriever-threshold 0.55`), polo que poden omitirse. O **limiar de entrada** (0,55)
+actúa como porta anti off-topic: se a similitude da consulta co catálogo é menor, a
+consulta considérase fóra de ámbito e o sistema responde cunha mensaxe xenérica sen
+chegar a xerar. Pasa `--retriever-threshold 0` para desactivalo.
 
 **2. Abrir o frontend** (noutra terminal):
 
