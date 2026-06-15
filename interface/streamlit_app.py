@@ -63,15 +63,6 @@ def render_suggestions(suggestions: list[dict]) -> None:
         st.markdown(f"- {s['faq_question']} *(score: {s['retriever_score']})*")
 
 
-def render_offtopic(payload: dict) -> None:
-    """Mensaxe (azul) para consultas fóra de ámbito, co score do recuperador debaixo."""
-    message = payload.get("message", "Your question seems to be outside the scope of this assistant.")
-    ret = payload.get("retriever") or {}
-    if ret.get("score") is not None:
-        message = f"{message}\n\n**Retriever similarity:** {ret['score']:.3f} / threshold {ret.get('threshold')}"
-    st.info(message)
-
-
 # --- Sidebar ---
 with st.sidebar:
     st.title("⚖️ EUIPO FAQ Chatbot")
@@ -121,10 +112,6 @@ for idx, msg in enumerate(st.session_state.messages):
         meta = msg.get("meta")
         status = meta.get("status", "") if meta else ""
 
-        if status == "no_faq_match":
-            render_offtopic(meta)
-            continue
-
         st.write(msg["content"])
 
         if status == "low_confidence":
@@ -139,16 +126,17 @@ for idx, msg in enumerate(st.session_state.messages):
                 st.progress(min(max(vs, 0.0), 1.0))
 
         elif meta:
-            faq = meta.get("matched_faq", {})
+            faq = meta.get("matched_faq") or {}
             verif = meta.get("verifier") or {}
+            ret = meta.get("retriever") or {}
             with st.expander("Details", expanded=is_last):
-                cols = st.columns([3, 1])
-                with cols[0]:
-                    st.markdown(f"**Matched FAQ:** {faq.get('faq_question', '—')}")
-                with cols[1]:
-                    ret_score = faq.get("retriever_score", 0)
+                if faq.get("faq_question"):
+                    st.markdown(f"**Matched FAQ:** {faq['faq_question']}")
+                ret_score = faq.get("retriever_score", ret.get("score"))
+                if ret_score is not None:
                     color = score_color(ret_score, 0.50)
-                    st.markdown(f"**Retriever:** :{color}[{ret_score:.3f}]")
+                    extra = f" / threshold {ret['threshold']}" if ret.get("threshold") is not None else ""
+                    st.markdown(f"**Retriever:** :{color}[{ret_score:.3f}]{extra}")
                 if verif.get("score") is not None:
                     vs = verif["score"]
                     thr = verif.get("threshold") or 0.80
