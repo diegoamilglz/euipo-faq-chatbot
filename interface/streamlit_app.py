@@ -63,6 +63,15 @@ def render_suggestions(suggestions: list[dict]) -> None:
         st.markdown(f"- {s['faq_question']} *(score: {s['retriever_score']})*")
 
 
+def render_offtopic(payload: dict) -> None:
+    """Mensaxe (azul) para consultas fóra de ámbito, co score do recuperador debaixo."""
+    message = payload.get("message", "Your question seems to be outside the scope of this assistant.")
+    ret = payload.get("retriever") or {}
+    if ret.get("score") is not None:
+        message = f"{message}\n\n**Retriever similarity:** {ret['score']:.3f} / threshold {ret.get('threshold')}"
+    st.info(message)
+
+
 # --- Sidebar ---
 with st.sidebar:
     st.title("⚖️ EUIPO FAQ Chatbot")
@@ -108,27 +117,27 @@ st.header("Chat")
 
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
+        meta = msg.get("meta")
+        status = meta.get("status", "") if meta else ""
+
+        if status == "no_faq_match":
+            render_offtopic(meta)
+            continue
+
         st.write(msg["content"])
-        if msg.get("meta"):
-            meta = msg["meta"]
-            status = meta.get("status", "")
 
-            if status == "no_faq_match":
-                st.info(meta.get("message", "Your question seems to be outside the scope of this assistant."))
-                continue
+        if status == "low_confidence":
+            st.warning("Low confidence — verifier score below threshold.")
+            render_suggestions(meta.get("suggestions", []))
+            verif = meta.get("verifier") or {}
+            if verif.get("score") is not None:
+                vs = verif["score"]
+                thr = verif.get("threshold") or 0.80
+                vc = score_color(vs, thr)
+                st.markdown(f"**Verifier similarity:** :{vc}[{vs:.3f}] / threshold {thr}")
+                st.progress(min(max(vs, 0.0), 1.0))
 
-            if status == "low_confidence":
-                st.warning("Low confidence — verifier score below threshold.")
-                render_suggestions(meta.get("suggestions", []))
-                verif = meta.get("verifier") or {}
-                if verif.get("score") is not None:
-                    vs = verif["score"]
-                    thr = verif.get("threshold") or 0.80
-                    vc = score_color(vs, thr)
-                    st.markdown(f"**Verifier similarity:** :{vc}[{vs:.3f}] / threshold {thr}")
-                    st.progress(min(max(vs, 0.0), 1.0))
-                continue
-
+        elif meta:
             faq = meta.get("matched_faq", {})
             verif = meta.get("verifier") or {}
             with st.expander("Details", expanded=False):
@@ -176,7 +185,7 @@ if query:
 
         if status == "no_faq_match":
             msg_content = data.get("message", "Your question seems to be outside the scope of this assistant.")
-            st.info(msg_content)
+            render_offtopic(data)
 
         elif status == "low_confidence":
             msg_content = data.get("message", "Low confidence.")

@@ -172,6 +172,10 @@ def ask(request: AskRequest):
             "suggestions":      suggestions,
             "generated_answer": None,
             "verifier":         None,
+            "retriever": {
+                "score":     round(best["retriever_score"], 4),
+                "threshold": retriever_threshold,
+            },
         }
 
     # 2. Generar respuesta para el query del usuario directamente
