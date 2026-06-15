@@ -46,6 +46,11 @@ def main() -> None:
         repo_type="model",
         folder_path=str(local_dir),
         token=token,
+        # Non subir artefactos de adestramento innecesarios para a inferencia.
+        # `training_args.bin` é un pickle que HF marca como "unsafe"; o adaptador
+        # carga perfectamente sen el (os pesos van en adapter_model.safetensors).
+        ignore_patterns=["training_args.bin", "optimizer.pt", "scheduler.pt",
+                         "*.pkl", "checkpoint-*"],
     )
     print(f"Subido '{local_dir}' -> https://huggingface.co/{args.repo_id}")
 
