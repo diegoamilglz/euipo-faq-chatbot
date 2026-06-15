@@ -1,0 +1,25 @@
+# --- Núcleo do modelo (adestramento e inferencia) ---
+unsloth
+torch
+transformers
+trl
+peft
+datasets
+bitsandbytes
+accelerate
+
+# --- Recuperador / verificador ---
+sentence-transformers
+
+# --- Servizo e frontend ---
+fastapi
+uvicorn
+pydantic
+streamlit
+requests
+
+# --- Datos e utilidades ---
+numpy
+pandas
+openpyxl
+huggingface_hub

@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Pesos do modelo (distribúense en Hugging Face, non no repo)
+model/lora_generative_v2/
+model/*.txt
+model/qe_neg_classification.json
+
+# Datasets locais (cárganse de Hugging Face)
+EUIPO_QA/
+EUIPO_QE/
+
+# Saídas e resultados
+*.xlsx
+*.csv
+batch_v2.csv
+logs/
+wandb/
+checkpoints/

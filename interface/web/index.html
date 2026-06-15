@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EUIPO FAQ Chatbot v2</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:    #003399;
+      --blue-lt: #e8edf8;
+      --green:   #1a7f4b;
+      --amber:   #b45309;
+      --red:     #b91c1c;
+      --gray:    #6b7280;
+      --border:  #d1d5db;
+      --bg:      #f9fafb;
+      --white:   #ffffff;
+      --radius:  8px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: #111827;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* --- Header --- */
+    header {
+      background: var(--blue);
+      color: var(--white);
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: .02em; }
+    header span { font-size: .8rem; opacity: .7; }
+
+    /* --- Layout --- */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* --- Sidebar --- */
+    .sidebar {
+      width: 320px;
+      min-width: 240px;
+      background: var(--white);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .sidebar-header {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-header h2 { font-size: .85rem; font-weight: 600; color: var(--gray); text-transform: uppercase; letter-spacing: .06em; }
+    #faq-search {
+      margin-top: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: .85rem;
+      outline: none;
+    }
+    #faq-search:focus { border-color: var(--blue); }
+    #faq-count { font-size: .75rem; color: var(--gray); margin-top: 6px; }
+
+    #faq-list {
+      overflow-y: auto;
+      flex: 1;
+      padding: 6px 0;
+    }
+    .faq-item {
+      padding: 9px 16px;
+      font-size: .82rem;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+      line-height: 1.4;
+      color: #374151;
+      transition: background .12s;
+    }
+    .faq-item:hover  { background: var(--blue-lt); border-left-color: var(--blue); }
+    .faq-item .cat   { font-size: .7rem; color: var(--gray); margin-top: 2px; }
+
+    /* --- Chat area --- */
+    .chat-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      max-width: 65%;
+      background: var(--blue);
+      color: var(--white);
+      padding: 10px 14px;
+      border-radius: 16px 16px 4px 16px;
+      font-size: .9rem;
+      line-height: 1.5;
+    }
+
+    .msg-bot {
+      align-self: flex-start;
+      max-width: 72%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .answer-box {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 4px 16px 16px 16px;
+      padding: 14px 16px;
+      font-size: .9rem;
+      line-height: 1.6;
+    }
+
+    .meta-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: .78rem;
+    }
+
+    /* Status badge */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: .73rem;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .badge-ok        { background: #dcfce7; color: var(--green); }
+    .badge-uncertain { background: #fef3c7; color: var(--amber); }
+    .badge-nomatch   { background: #fee2e2; color: var(--red); }
+
+    /* Matched FAQ row */
+    .meta-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      color: var(--gray);
+    }
+    .meta-label { font-weight: 600; white-space: nowrap; color: #4b5563; }
+    .meta-val   { color: #374151; }
+
+    /* Score bar */
+    .score-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .score-bar-track {
+      flex: 1;
+      height: 6px;
+      background: #e5e7eb;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width .3s;
+    }
+    .score-val { font-weight: 600; white-space: nowrap; min-width: 38px; text-align: right; }
+
+    /* Suggestions list */
+    .suggestions { margin-top: 10px; }
+    .suggestions-label { font-size: .8rem; font-weight: 600; color: #4b5563; margin-bottom: 6px; }
+    .suggestion-item {
+      padding: 7px 12px;
+      margin: 4px 0;
+      background: var(--blue-lt);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .82rem;
+      color: var(--blue);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .suggestion-item:hover { background: #d0d9f0; }
+    .suggestion-score { font-size: .72rem; opacity: .65; white-space: nowrap; }
+
+    /* Thinking indicator */
+    .thinking {
+      align-self: flex-start;
+      color: var(--gray);
+      font-size: .85rem;
+      font-style: italic;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot-anim span {
+      display: inline-block;
+      width: 5px; height: 5px;
+      background: var(--gray);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+      margin: 0 1px;
+    }
+    .dot-anim span:nth-child(2) { animation-delay: .2s; }
+    .dot-anim span:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40%           { transform: translateY(-5px); }
+    }
+
+    /* --- Input bar --- */
+    .input-bar {
+      border-top: 1px solid var(--border);
+      padding: 12px 20px;
+      background: var(--white);
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    #query-input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      font-size: .9rem;
+      resize: none;
+      outline: none;
+      max-height: 120px;
+      line-height: 1.4;
+      font-family: inherit;
+    }
+    #query-input:focus { border-color: var(--blue); }
+    #send-btn {
+      width: 40px; height: 40px;
+      border: none;
+      border-radius: 50%;
+      background: var(--blue);
+      color: var(--white);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: opacity .15s;
+    }
+    #send-btn:disabled { opacity: .4; cursor: default; }
+    #send-btn svg { width: 18px; height: 18px; }
+
+    /* --- API config --- */
+    .api-cfg {
+      font-size: .73rem;
+      color: var(--gray);
+      text-align: right;
+      padding: 4px 20px 2px;
+      background: var(--white);
+    }
+    .api-cfg a { color: var(--blue); text-decoration: none; cursor: pointer; }
+    .api-cfg a:hover { text-decoration: underline; }
+
+    /* --- Empty state --- */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--gray);
+      text-align: center;
+      padding: 40px;
+    }
+    .empty-state svg { width: 48px; height: 48px; opacity: .3; }
+    .empty-state p { font-size: .9rem; max-width: 300px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"
+       viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+  <h1>EUIPO FAQ Chatbot</h1>
+  <span>Prototype v2</span>
+</header>
+
+<div class="layout">
+  <!-- Sidebar: FAQ browser -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2>FAQ Catalog</h2>
+      <input id="faq-search" type="search" placeholder="Filter FAQs…" autocomplete="off" />
+      <div id="faq-count">Loading…</div>
+    </div>
+    <div id="faq-list">
+      <div class="empty-state" style="padding:20px;">
+        <p style="font-size:.8rem">Connecting to service…</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Chat -->
+  <div class="chat-wrap">
+    <div class="api-cfg">
+      API: <a id="api-url-label" onclick="changeApiUrl()">http://127.0.0.1:8020</a>
+    </div>
+
+    <div id="messages">
+      <div class="empty-state" id="empty-state">
+        <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/>
+        </svg>
+        <p>Ask a question about EUIPO trademarks and designs, or click a FAQ on the left.</p>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <textarea id="query-input" rows="1" placeholder="Ask about trademarks, designs, fees…"></textarea>
+      <button id="send-btn" onclick="sendQuery()" title="Send">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.269 20.876L5.999 12zm0 0h7.5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- Config ---
+let API_BASE = localStorage.getItem("euipo_api_url_v2") || "http://127.0.0.1:8020";
+document.getElementById("api-url-label").textContent = API_BASE;
+
+function changeApiUrl() {
+  const val = prompt("API base URL:", API_BASE);
+  if (val && val.trim()) {
+    API_BASE = val.trim().replace(/\/$/, "");
+    localStorage.setItem("euipo_api_url_v2", API_BASE);
+    document.getElementById("api-url-label").textContent = API_BASE;
+    loadFaqs();
+  }
+}
+
+// --- FAQ catalog ---
+let allFaqs = [];
+
+async function loadFaqs() {
+  const list = document.getElementById("faq-list");
+  const count = document.getElementById("faq-count");
+  try {
+    const res = await fetch(`${API_BASE}/faqs`);
+    if (!res.ok) throw new Error(res.statusText);
+    const data = await res.json();
+    allFaqs = data.faqs || [];
+    count.textContent = `${allFaqs.length} FAQs`;
+    renderFaqs(allFaqs);
+  } catch (e) {
+    list.innerHTML = `<div class="empty-state"><p style="color:#b91c1c">Could not load FAQs.<br>${e.message}</p></div>`;
+    count.textContent = "—";
+  }
+}
+
+function renderFaqs(faqs) {
+  const list = document.getElementById("faq-list");
+  if (!faqs.length) {
+    list.innerHTML = `<div class="empty-state"><p>No FAQs match your filter.</p></div>`;
+    return;
+  }
+  list.innerHTML = faqs.map(f => `
+    <div class="faq-item" data-q="${escHtml(f.question)}">
+      ${escHtml(f.question)}
+      ${f.category ? `<div class="cat">${escHtml(f.category)}</div>` : ""}
+    </div>
+  `).join("");
+}
+
+document.getElementById("faq-search").addEventListener("input", function () {
+  const q = this.value.toLowerCase();
+  renderFaqs(q ? allFaqs.filter(f =>
+    f.question.toLowerCase().includes(q) || f.category.toLowerCase().includes(q)
+  ) : allFaqs);
+  document.getElementById("faq-count").textContent =
+    q ? `${allFaqs.filter(f => f.question.toLowerCase().includes(q) || f.category.toLowerCase().includes(q)).length} / ${allFaqs.length}` : `${allFaqs.length} FAQs`;
+});
+
+function prefillQuery(text) {
+  const input = document.getElementById("query-input");
+  input.value = text;
+  autoGrow(input);
+  input.focus();
+}
+
+// --- Auto-grow textarea ---
+const queryInput = document.getElementById("query-input");
+queryInput.addEventListener("input", () => autoGrow(queryInput));
+queryInput.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendQuery(); }
+});
+function autoGrow(el) {
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 120) + "px";
+}
+
+// --- Score color ---
+function scoreColor(v, good = 0.75) {
+  if (v >= good)        return "#1a7f4b";
+  if (v >= good * 0.85) return "#b45309";
+  return "#b91c1c";
+}
+
+// --- Send query ---
+async function sendQuery() {
+  const input = document.getElementById("query-input");
+  const query = input.value.trim();
+  if (!query) return;
+
+  const btn = document.getElementById("send-btn");
+  btn.disabled = true;
+  input.value = "";
+  autoGrow(input);
+
+  const es = document.getElementById("empty-state");
+  if (es) es.remove();
+
+  const msgs = document.getElementById("messages");
+
+  appendMsg(msgs, `<div class="msg-user">${escHtml(query)}</div>`);
+
+  const thinkId = "think-" + Date.now();
+  appendMsg(msgs, `
+    <div class="thinking" id="${thinkId}">
+      <div class="dot-anim"><span></span><span></span><span></span></div>
+      Generating answer…
+    </div>
+  `);
+  scrollBottom(msgs);
+
+  try {
+    const res = await fetch(`${API_BASE}/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, top_k: 3, max_new_tokens: 512 }),
+    });
+    const data = await res.json();
+    document.getElementById(thinkId)?.remove();
+    appendMsg(msgs, buildBotMessage(data));
+  } catch (e) {
+    document.getElementById(thinkId)?.remove();
+    appendMsg(msgs, `
+      <div class="msg-bot">
+        <div class="answer-box" style="color:#b91c1c">
+          Could not reach the service.<br><small>${escHtml(e.message)}</small>
+        </div>
+      </div>
+    `);
+  }
+
+  scrollBottom(msgs);
+  btn.disabled = false;
+  input.focus();
+}
+
+function buildSuggestions(suggestions) {
+  if (!suggestions || !suggestions.length) return "";
+  const items = suggestions.map(s => `
+    <div class="suggestion-item" data-q="${escHtml(s.faq_question)}">
+      <span>${escHtml(s.faq_question)}</span>
+      <span class="suggestion-score">${s.retriever_score.toFixed(3)}</span>
+    </div>
+  `).join("");
+  return `
+    <div class="suggestions">
+      <div class="suggestions-label">Most related FAQs:</div>
+      ${items}
+    </div>
+  `;
+}
+
+function buildBotMessage(data) {
+  // No match: retriever below threshold
+  if (data.status === "no_faq_match") {
+    return `
+      <div class="msg-bot">
+        <div class="answer-box">
+          <span class="badge badge-nomatch">No match</span><br><br>
+          ${escHtml(data.message)}
+          ${buildSuggestions(data.suggestions)}
+        </div>
+      </div>
+    `;
+  }
+
+  // Low confidence: verifier below threshold — show suggestions
+  if (data.status === "low_confidence") {
+    const verif = data.verifier || {};
+    const vs    = verif.score ?? 0;
+    const thr   = verif.threshold != null ? verif.threshold : "—";
+    return `
+      <div class="msg-bot">
+        <div class="answer-box">
+          <span class="badge badge-uncertain">Low confidence</span><br><br>
+          ${escHtml(data.message)}
+          ${buildSuggestions(data.suggestions)}
+        </div>
+        <div class="meta-box">
+          <div class="meta-row">
+            <span class="meta-label">Verifier similarity:</span>
+            <div class="score-bar-wrap" style="flex:1;min-width:0">
+              <div class="score-bar-track">
+                <div class="score-bar-fill" style="width:${Math.round(vs*100)}%;background:${scoreColor(vs, thr)}"></div>
+              </div>
+              <span class="score-val" style="color:${scoreColor(vs, thr)}">${vs.toFixed(3)} / ${thr}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Generated OK
+  const faq   = data.matched_faq || {};
+  const verif = data.verifier || {};
+  const vs    = verif.score ?? 0;
+  const thr   = verif.threshold ?? 0.80;
+  const vc    = scoreColor(vs, thr);
+  const vpct  = Math.round(vs * 100);
+  const rs    = faq.retriever_score ?? 0;
+  const rc    = scoreColor(rs, 0.50);
+  const rpct  = Math.round(rs * 100);
+
+  return `
+    <div class="msg-bot">
+      <div class="answer-box">
+        ${escHtml(data.final_answer)}
+      </div>
+      <div class="meta-box">
+        <div class="meta-row">
+          <span class="meta-label">Matched FAQ:</span>
+          <span class="meta-val">${escHtml(faq.faq_question || "—")}</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">Retriever score:</span>
+          <div class="score-bar-wrap" style="flex:1;min-width:0">
+            <div class="score-bar-track">
+              <div class="score-bar-fill" style="width:${rpct}%;background:${rc}"></div>
+            </div>
+            <span class="score-val" style="color:${rc}">${rs.toFixed(3)}</span>
+          </div>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">Verifier similarity:</span>
+          <div class="score-bar-wrap" style="flex:1;min-width:0">
+            <div class="score-bar-track">
+              <div class="score-bar-fill" style="width:${vpct}%;background:${vc}"></div>
+            </div>
+            <span class="score-val" style="color:${vc}">${vs.toFixed(3)} / ${thr}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// --- Helpers ---
+function appendMsg(container, html) {
+  const div = document.createElement("div");
+  div.innerHTML = html;
+  container.appendChild(div.firstElementChild);
+}
+
+function scrollBottom(el) { el.scrollTop = el.scrollHeight; }
+
+function escHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/\n/g, "<br>");
+}
+
+// --- Init ---
+document.getElementById("faq-list").addEventListener("click", e => {
+  const item = e.target.closest(".faq-item");
+  if (item) prefillQuery(item.dataset.q);
+});
+document.getElementById("messages").addEventListener("click", e => {
+  const item = e.target.closest(".suggestion-item");
+  if (item) prefillQuery(item.dataset.q);
+});
+loadFaqs();
+</script>
+</body>
+</html>
