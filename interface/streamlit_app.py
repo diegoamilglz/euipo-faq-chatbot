@@ -115,7 +115,8 @@ with st.sidebar:
 # --- Main chat area ---
 st.header("Chat")
 
-for msg in st.session_state.messages:
+for idx, msg in enumerate(st.session_state.messages):
+    is_last = idx == len(st.session_state.messages) - 1
     with st.chat_message(msg["role"]):
         meta = msg.get("meta")
         status = meta.get("status", "") if meta else ""
@@ -140,7 +141,7 @@ for msg in st.session_state.messages:
         elif meta:
             faq = meta.get("matched_faq", {})
             verif = meta.get("verifier") or {}
-            with st.expander("Details", expanded=False):
+            with st.expander("Details", expanded=is_last):
                 cols = st.columns([3, 1])
                 with cols[0]:
                     st.markdown(f"**Matched FAQ:** {faq.get('faq_question', '—')}")
@@ -165,66 +166,18 @@ query = user_input or (prefill_val if prefill_val else None)
 
 if query:
     st.session_state.messages.append({"role": "user", "content": query, "meta": None})
-    with st.chat_message("user"):
-        st.write(query)
-
-    with st.chat_message("assistant"):
+    try:
         with st.spinner("Generating answer…"):
-            try:
-                data = ask(st.session_state.api_url, query)
-            except Exception as exc:
-                st.error(f"Could not reach the service: {exc}")
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": f"⚠️ Service error: {exc}",
-                    "meta": None,
-                })
-                st.stop()
-
-        status = data.get("status", "")
-
-        if status == "no_faq_match":
-            msg_content = data.get("message", "Your question seems to be outside the scope of this assistant.")
-            render_offtopic(data)
-
-        elif status == "low_confidence":
-            msg_content = data.get("message", "Low confidence.")
-            st.warning(msg_content)
-            render_suggestions(data.get("suggestions", []))
-            verif = data.get("verifier") or {}
-            if verif.get("score") is not None:
-                vs = verif["score"]
-                thr = verif.get("threshold") or 0.80
-                vc = score_color(vs, thr)
-                st.markdown(f"**Verifier similarity:** :{vc}[{vs:.3f}] / threshold {thr}")
-                st.progress(min(max(vs, 0.0), 1.0))
-
-        else:
-            msg_content = data.get("final_answer", "")
-            st.write(msg_content)
-
-            faq = data.get("matched_faq", {})
-            verif = data.get("verifier") or {}
-            with st.expander("Details", expanded=True):
-                cols = st.columns([3, 1])
-                with cols[0]:
-                    st.markdown(f"**Matched FAQ:** {faq.get('faq_question', '—')}")
-                with cols[1]:
-                    ret_score = faq.get("retriever_score", 0)
-                    color = score_color(ret_score, 0.50)
-                    st.markdown(f"**Retriever:** :{color}[{ret_score:.3f}]")
-                if verif.get("score") is not None:
-                    vs = verif["score"]
-                    thr = verif.get("threshold") or 0.80
-                    vc = score_color(vs, thr)
-                    st.markdown(f"**Verifier similarity:** :{vc}[{vs:.3f}] / threshold {thr}")
-                    st.progress(min(max(vs, 0.0), 1.0))
-
+            data = ask(st.session_state.api_url, query)
+    except Exception as exc:
         st.session_state.messages.append({
             "role": "assistant",
-            "content": msg_content,
-            "meta": data,
+            "content": f"Service error: {exc}",
+            "meta": None,
         })
-
-    if prefill_val:
         st.rerun()
+
+    status = data.get("status", "")
+    content = data.get("final_answer", "") if status == "generated_ok" else data.get("message", "")
+    st.session_state.messages.append({"role": "assistant", "content": content, "meta": data})
+    st.rerun()
